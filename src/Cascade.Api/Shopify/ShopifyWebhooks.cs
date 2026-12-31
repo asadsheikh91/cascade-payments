@@ -49,7 +49,7 @@ public static class ShopifyHmac
 public static class ShopifyWebhookEndpoint
 {
     public static void MapShopifyWebhooks(this IEndpointRouteBuilder app) =>
-        app.MapPost("/webhooks/shopify", Receive).DisableAntiforgery();
+        app.MapPost("/webhooks/shopify", Receive).DisableAntiforgery().ExcludeFromDescription(); // called by Shopify, not by SDK users
 
     /// <summary>
     /// Shopify gives us 5 seconds (1 to connect). The only work done here: read the raw body, verify, one INSERT, 200.
