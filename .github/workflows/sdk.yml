@@ -1,0 +1,38 @@
+name: sdk
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  csharp:
+    name: generate and test the C# SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - run: docker compose up -d --build --wait
+      - name: Download the OpenAPI document
+        run: |
+          mkdir -p artifacts
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors localhost:8080/openapi/v1.json -o artifacts/openapi.json
+      - name: Generate the SDK
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/local" openapitools/openapi-generator-cli:v7.29.0 generate \
+            -i /local/artifacts/openapi.json -g csharp -o /local/artifacts/sdk \
+            --additional-properties=packageName=Cascade.Client,library=restsharp,targetFramework=net8.0
+      - name: Build the SDK and call the API with it
+        run: dotnet run --project tools/SdkSmoke -c Release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: csharp-sdk
+          path: artifacts/
+      - if: failure()
+        run: docker compose logs

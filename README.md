@@ -51,6 +51,17 @@ tools/send-shopify-webhook.sh 1001 paid wh-b ev-1   # 200, stored, then skipped 
 SHOPIFY_WEBHOOK_SECRET=wrong tools/send-shopify-webhook.sh 1001 paid   # 401
 ```
 
+## C# SDK
+
+The API describes itself at `/openapi/v1.json`. On every pull request, [sdk.yml](.github/workflows/sdk.yml) starts the stack, downloads that document, generates a C# client with [openapi-generator](https://openapi-generator.tech), builds it, and uses it to create and read back a payment ([tools/SdkSmoke](tools/SdkSmoke/Program.cs)). The generated client is attached to the workflow run as an artifact; it is not committed, so it cannot drift from the API.
+
+```csharp
+var payments = new PaymentsApi("http://localhost:8080");
+var payment = await payments.CreatePaymentAsync(
+    idempotencyKey: "order-42",
+    createPaymentRequest: new CreatePaymentRequest(amount: 1299, currency: "EUR", paymentMethod: "sim_ok", merchantReference: "order-42"));
+```
+
 ## Design decisions worth reading
 
 - **[ADR 0001](docs/adr/0001-shopify-webhook-dedup-key.md): the Shopify dedup key.** Shopify's docs disagree on `X-Shopify-Webhook-Id` vs `X-Shopify-Event-Id`. Cascade uses the webhook id for the delivery inbox and the event id for processing idempotency, because two subscriptions on one topic produce two webhook ids for a single event.
